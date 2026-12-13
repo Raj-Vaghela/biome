@@ -1069,12 +1069,12 @@ fn get_standard_name(ctx: &RuleContext<NoUnknownAttribute>, name: &str) -> Optio
     if let Some(&standard_name) = DOM_ATTRIBUTE_LOOKUP.get(name) {
         return Some(standard_name);
     }
-    let is_react_19_or_later = ctx
-        .manifest
-        .as_ref()
-        .is_some_and(|manifest| manifest.matches_dependency("react", ">=19.0.0"));
+    let is_react_before_19 = ctx.manifest.as_ref().is_some_and(|manifest| {
+        !manifest.matches_dependency("react", ">=19.0.0")
+            && manifest.matches_dependency("react", "<19.0.0")
+    });
 
-    if is_react_19_or_later {
+    if !is_react_before_19 {
         if let Some(prop) = find_ignore_ascii_case(REACT_19_PROPS, name) {
             return Some(prop);
         }
