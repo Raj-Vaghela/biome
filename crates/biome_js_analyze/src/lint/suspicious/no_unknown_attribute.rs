@@ -22,6 +22,7 @@ declare_lint_rule! {
     ///
     /// Transition event handlers (`onTransitionCancel`, `onTransitionRun`, `onTransitionStart`, and their capture variants)
     /// require a React dependency range in `package.json` that allows React 19 or later.
+    /// When the React version can't be determined, both the camelCase and the lowercase spellings of the Popover API attributes are accepted.
     ///
     /// Fullscreen event handlers (`onFullscreenChange`, `onFullscreenError`, and their capture variants),
     /// `credentialless`, and `maskType` require a React dependency range in `package.json` that allows React 19.3 or later.
@@ -250,6 +251,8 @@ const REACT_19_PROPS: &[&str] = &[
     "popoverTarget",
     "popoverTargetAction",
 ];
+
+const REACT_19_POPOVER_PROPS: &[&str] = &["onBeforeToggle", "popoverTarget", "popoverTargetAction"];
 
 const POPOVER_API_PROPS_LOWERCASE: &[&str] = &[
     "onbeforetoggle",
@@ -1069,18 +1072,22 @@ fn get_standard_name(ctx: &RuleContext<NoUnknownAttribute>, name: &str) -> Optio
     if let Some(&standard_name) = DOM_ATTRIBUTE_LOOKUP.get(name) {
         return Some(standard_name);
     }
-    let is_react_before_19 = ctx.manifest.as_ref().is_some_and(|manifest| {
-        !manifest.matches_dependency("react", ">=19.0.0")
-            && manifest.matches_dependency("react", "<19.0.0")
-    });
-
-    if !is_react_before_19 {
+    let manifest = ctx.manifest.as_ref();
+    if manifest.is_some_and(|m| m.matches_dependency("react", ">=19.0.0")) {
         if let Some(prop) = find_ignore_ascii_case(REACT_19_PROPS, name) {
+            return Some(prop);
+        }
+    } else if manifest.is_some_and(|m| m.dependency_excludes_range("react", ">=19.0.0")) {
+        if let Some(&prop) = POPOVER_API_PROPS_LOWERCASE
+            .iter()
+            .find(|&&element| element.eq_ignore_ascii_case(name))
+        {
             return Some(prop);
         }
     } else if let Some(&prop) = POPOVER_API_PROPS_LOWERCASE
         .iter()
-        .find(|&&element| element.eq_ignore_ascii_case(name))
+        .chain(REACT_19_POPOVER_PROPS.iter())
+        .find(|&&element| element == name)
     {
         return Some(prop);
     }
